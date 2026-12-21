@@ -27,7 +27,7 @@ Sha2 = { git = "https://github.com/idyll-org/Sha2", branch = "main" }
 
 ## Use
 
-```
+```idris
 use Sha2 (sha256, digestString, toHex)
 use Sha2.Algorithm.*
 use Std.Bytes (stringToBytes)
