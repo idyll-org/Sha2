@@ -1,0 +1,106 @@
+-- The port against the crate: every message in `Cases.idl`, whose expected
+-- digests came from calling sha2 itself, plus the FIPS 180-4 examples.
+
+use Std.Test (assertEq)
+use Std.Collections.List as L
+use Std.St as St
+use Std.String as S
+use Std.Bytes (stringToBytes)
+use Std.Tuple (fst, snd)
+use Sha2.Cases (cases)
+use Sha2.Sha2.*
+use Sha2.Sha2.Algorithm.*
+
+byte : Int -> Int
+byte i = Std.Maybe.withDefault 0 (S.byteAt cases i)
+
+digit : Int -> Int
+digit i = byte i - 48
+
+@terminating
+numFrom : Int -> Int -> Int -> Int -> Int
+numFrom i n k acc = if k >= n then acc else numFrom i n (k + 1) (acc * 64 + digit (i + k))
+
+-- A base-64 number of `n` digits at `i`, and where the next field starts.
+num : Int -> Int -> (Int, Int)
+num i n = (numFrom i n 0 0, i + n)
+
+-- A string, its length first, and where the next field starts.
+str : Int -> (String, Int)
+str i = let len = fst (num i 3) in (S.slice cases (i + 3) (i + 3 + len), i + 3 + len)
+
+hexValue : Int -> Int
+hexValue c = if c <= 57 then c - 48 else c - 87
+
+hexAt : String -> Int -> Int
+hexAt s i = hexValue (Std.Maybe.withDefault 0 (S.byteAt s i))
+
+unhex : String -> Array UInt8
+unhex s =
+  St.freeze (St.forRange 0 (S.byteLength s / 2) (\k buf ->
+    St.set buf k (toUInt8 (hexAt s (2 * k) * 16 + hexAt s (2 * k + 1)))) (St.newArray (S.byteLength s / 2) (toUInt8 0)))
+
+algorithms : List Algorithm
+algorithms = #[Sha224, Sha256, Sha384, Sha512, Sha512t224, Sha512t256]
+
+-- The six expected digests from `at` on, and where the next case starts.
+@terminating
+readDigests : Int -> Int -> List String -> (List String, Int)
+readDigests k at acc =
+  if k >= 6
+    then (L.reverse acc, at)
+    else let d = str at in readDigests (k + 1) (snd d) (fst d :: acc)
+
+-- One case: the message, the digests the crate gave (for hashing it whole and
+-- in pieces), the port's, and where the next case starts.
+runCase : Int -> (String, (List String, List String), (List String, List String), Int)
+runCase i =
+  let
+    input = str i
+  in let
+    split = num (snd input) 3
+  in let
+    expected = readDigests 0 (snd split) #[]
+  in let
+    b = unhex (fst input)
+  in let
+    n = arrayLen b
+  in let
+    whole = L.map (\(alg : Algorithm) -> toHex (digest alg b)) algorithms
+  in let
+    pieces =
+      L.map (\(alg : Algorithm) ->
+        toHex (finalize (update (update (new alg) (arraySlice b 0 (fst split))) (arraySlice b (fst split) n)))) algorithms
+  in (fst input, (fst expected, fst expected), (whole, pieces), snd expected)
+
+-- The cases from `i` on where the port and the crate differ: (message,
+-- expected, actual), each digest whole and in pieces.
+@terminating
+check
+   : Int
+  -> List (String, (List String, List String), (List String, List String))
+  -> List (String, (List String, List String), (List String, List String))
+check i bad =
+  if i >= S.byteLength cases
+    then bad
+    else case runCase i of
+      (input, expected, got, next) ->
+        check next (if expected == got then bad else (input, expected, got) :: bad)
+
+@test
+digestsMatchTheCrate : () -> () ! Test
+digestsMatchTheCrate u =
+  assertEq (L.take 2 (L.reverse (check 0 #[]))) #[] "messages the port and sha2 hash differently"
+
+@test
+fipsExamples : () -> () ! Test
+fipsExamples u =
+  let
+    abc = stringToBytes "abc"
+  in let
+    a =
+      assertEq (toHex (sha256 abc)) "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" "SHA-256"
+  in let
+    b =
+      assertEq (toHex (sha224 abc)) "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7" "SHA-224"
+  in assertEq (toHex (sha512 abc)) ("ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a" ++ "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f") "SHA-512"
