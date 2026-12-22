@@ -221,7 +221,7 @@ record Hasher = {
   state64 : Array UInt64,
   pending : Array UInt8,
   total : Int
-  }
+}
 
 wide : Algorithm -> Bool
 wide alg =
