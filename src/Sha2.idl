@@ -17,13 +17,15 @@ hexDigit s i = let c = Std.Maybe.withDefault 0 (S.byteAt s i) in if c <= 57 then
 
 @terminating
 word32From : String -> Int -> Int -> UInt32 -> UInt32
-word32From s at j w =
-  if j >= 8 then w else word32From s at (j + 1) (bitOr (shl w 4) (toUInt32 (hexDigit s (at + j))))
+word32From s at j w
+  | j >= 8 = w
+  | otherwise = word32From s at (j + 1) (bitOr (shl w 4) (toUInt32 (hexDigit s (at + j))))
 
 @terminating
 word64From : String -> Int -> Int -> UInt64 -> UInt64
-word64From s at j w =
-  if j >= 16 then w else word64From s at (j + 1) (bitOr (shl w 4) (toUInt64 (hexDigit s (at + j))))
+word64From s at j w
+  | j >= 16 = w
+  | otherwise = word64From s at (j + 1) (bitOr (shl w 4) (toUInt64 (hexDigit s (at + j))))
 
 -- The 32-bit words written as hex in `s`.
 words32 : String -> Array UInt32
@@ -64,10 +66,10 @@ get64 xs i = arrayGetOr (toUInt64 0) xs i
 -- The first 16 words of the schedule: the block's bytes, big-endian.
 @terminating
 load32 : Array UInt8 -> Int -> Int -> Array UInt32 -> Array UInt32
-load32 bytes at i w =
-  if i >= 16
-    then w
-    else let
+load32 bytes at i w
+  | i >= 16 = w
+  | otherwise =
+    let
       byte = \(j : Int) -> toUInt32 (arrayGetOr (toUInt8 0) bytes (at + 4 * i + j))
     in let
       high = bitOr (shl (byte 0) 24) (shl (byte 1) 16)
@@ -76,10 +78,10 @@ load32 bytes at i w =
 -- The rest of the schedule, from word `i` to word 63.
 @terminating
 schedule32 : Int -> Array UInt32 -> Array UInt32
-schedule32 i w =
-  if i >= 64
-    then w
-    else let
+schedule32 i w
+  | i >= 64 = w
+  | otherwise =
+    let
       w15 = get32 w (i - 15)
     in let
       s0 = bitXor (bitXor (rotr32 w15 7) (rotr32 w15 18)) (shr w15 3)
@@ -105,10 +107,10 @@ round32
   -> UInt32
   -> UInt32
   -> List UInt32
-round32 w i a b c d e f g h =
-  if i >= 64
-    then #[a, b, c, d, e, f, g, h]
-    else let
+round32 w i a b c d e f g h
+  | i >= 64 = #[a, b, c, d, e, f, g, h]
+  | otherwise =
+    let
       s1 = bitXor (bitXor (rotr32 e 6) (rotr32 e 11)) (rotr32 e 25)
     in let
       ch = bitXor (bitAnd e f) (bitAnd (bitNot e) g)
@@ -135,26 +137,26 @@ compress32 state bytes at =
 -- The first 16 words of the schedule: the block's bytes, big-endian.
 @terminating
 load64 : Array UInt8 -> Int -> Int -> Array UInt64 -> Array UInt64
-load64 bytes at i w =
-  if i >= 16
-    then w
-    else load64 bytes at (i + 1) (arrayPush w (bigEndian64 bytes (at + 8 * i) 0 (toUInt64 0)))
+load64 bytes at i w
+  | i >= 16 = w
+  | otherwise =
+    load64 bytes at (i + 1) (arrayPush w (bigEndian64 bytes (at + 8 * i) 0 (toUInt64 0)))
 
 -- The 8 bytes at `at`, big-endian, from byte `j` on.
 @terminating
 bigEndian64 : Array UInt8 -> Int -> Int -> UInt64 -> UInt64
-bigEndian64 bytes at j acc =
-  if j >= 8
-    then acc
-    else bigEndian64 bytes at (j + 1) (bitOr (shl acc 8) (toUInt64 (arrayGetOr (toUInt8 0) bytes (at + j))))
+bigEndian64 bytes at j acc
+  | j >= 8 = acc
+  | otherwise =
+    bigEndian64 bytes at (j + 1) (bitOr (shl acc 8) (toUInt64 (arrayGetOr (toUInt8 0) bytes (at + j))))
 
 -- The rest of the schedule, from word `i` to word 79.
 @terminating
 schedule64 : Int -> Array UInt64 -> Array UInt64
-schedule64 i w =
-  if i >= 80
-    then w
-    else let
+schedule64 i w
+  | i >= 80 = w
+  | otherwise =
+    let
       w15 = get64 w (i - 15)
     in let
       s0 = bitXor (bitXor (rotr64 w15 1) (rotr64 w15 8)) (shr w15 7)
@@ -180,10 +182,10 @@ round64
   -> UInt64
   -> UInt64
   -> List UInt64
-round64 w i a b c d e f g h =
-  if i >= 80
-    then #[a, b, c, d, e, f, g, h]
-    else let
+round64 w i a b c d e f g h
+  | i >= 80 = #[a, b, c, d, e, f, g, h]
+  | otherwise =
+    let
       s1 = bitXor (bitXor (rotr64 e 14) (rotr64 e 18)) (rotr64 e 41)
     in let
       ch = bitXor (bitAnd e f) (bitAnd (bitNot e) g)
@@ -272,12 +274,10 @@ absorbFrom
   -> Array UInt32
   -> Array UInt64
   -> (Array UInt32, Array UInt64)
-absorbFrom isWide bytes blocks k s32 s64 =
-  if k >= blocks
-    then (s32, s64)
-    else if isWide
-      then absorbFrom isWide bytes blocks (k + 1) s32 (compress64 s64 bytes (k * 128))
-      else absorbFrom isWide bytes blocks (k + 1) (compress32 s32 bytes (k * 64)) s64
+absorbFrom isWide bytes blocks k s32 s64
+  | k >= blocks = (s32, s64)
+  | isWide = absorbFrom isWide bytes blocks (k + 1) s32 (compress64 s64 bytes (k * 128))
+  | otherwise = absorbFrom isWide bytes blocks (k + 1) (compress32 s32 bytes (k * 64)) s64
 
 -- `h` after every whole block of `bytes`, with what is left over pending.
 absorb : Hasher -> Array UInt8 -> Hasher

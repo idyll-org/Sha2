@@ -19,7 +19,9 @@ digit i = byte i - 48
 
 @terminating
 numFrom : Int -> Int -> Int -> Int -> Int
-numFrom i n k acc = if k >= n then acc else numFrom i n (k + 1) (acc * 64 + digit (i + k))
+numFrom i n k acc
+  | k >= n = acc
+  | otherwise = numFrom i n (k + 1) (acc * 64 + digit (i + k))
 
 -- A base-64 number of `n` digits at `i`, and where the next field starts.
 num : Int -> Int -> (Int, Int)
@@ -30,7 +32,9 @@ str : Int -> (String, Int)
 str i = let len = fst (num i 3) in (S.slice cases (i + 3) (i + 3 + len), i + 3 + len)
 
 hexValue : Int -> Int
-hexValue c = if c <= 57 then c - 48 else c - 87
+hexValue c
+  | c <= 57 = c - 48
+  | otherwise = c - 87
 
 hexAt : String -> Int -> Int
 hexAt s i = hexValue (Std.Maybe.withDefault 0 (S.byteAt s i))
@@ -46,10 +50,9 @@ algorithms = #[Sha224, Sha256, Sha384, Sha512, Sha512t224, Sha512t256]
 -- The six expected digests from `at` on, and where the next case starts.
 @terminating
 readDigests : Int -> Int -> List String -> (List String, Int)
-readDigests k at acc =
-  if k >= 6
-    then (L.reverse acc, at)
-    else let d = str at in readDigests (k + 1) (snd d) (fst d :: acc)
+readDigests k at acc
+  | k >= 6 = (L.reverse acc, at)
+  | otherwise = let d = str at in readDigests (k + 1) (snd d) (fst d :: acc)
 
 -- One case: the message, the digests the crate gave (for hashing it whole and
 -- in pieces), the port's, and where the next case starts.
@@ -80,10 +83,10 @@ check
    : Int
   -> List (String, (List String, List String), (List String, List String))
   -> List (String, (List String, List String), (List String, List String))
-check i bad =
-  if i >= S.byteLength cases
-    then bad
-    else case runCase i of
+check i bad
+  | i >= S.byteLength cases = bad
+  | otherwise =
+    case runCase i of
       (input, expected, got, next) ->
         check next (if expected == got then bad else (input, expected, got) :: bad)
 
