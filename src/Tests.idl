@@ -37,7 +37,7 @@ hexValue c
   | otherwise = c - 87
 
 hexAt : String -> Int -> Int
-hexAt s i = hexValue (Std.Maybe.withDefault 0 (S.byteAt s i))
+hexAt s i = i |> S.byteAt s |> Std.Maybe.withDefault 0 |> hexValue
 
 unhex : String -> Array UInt8
 unhex s =
