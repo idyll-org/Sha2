@@ -1,4 +1,4 @@
-# sha2
+# Sha2
 
 The SHA-2 hash functions of
 [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) (SHA-224,
