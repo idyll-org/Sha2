@@ -112,7 +112,7 @@ round32 w i a b c d e f g h
 -- `state` after the 64-byte block of `bytes` at `at`.
 compress32 : Array UInt32 -> Array UInt8 -> Int -> Array UInt32
 compress32 state bytes at =
-  let w = schedule32 16 (load32 bytes at 0 #[; ])
+  let w = schedule32 16 (load32 bytes at 0 #[;])
       s = \(k : Int) -> get32 state k
       out = arrayFromList (round32 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
   in St.freeze (St.forRange 0 8 (\k r ->
@@ -175,7 +175,7 @@ round64 w i a b c d e f g h
 -- `state` after the 128-byte block of `bytes` at `at`.
 compress64 : Array UInt64 -> Array UInt8 -> Int -> Array UInt64
 compress64 state bytes at =
-  let w = schedule64 16 (load64 bytes at 0 #[; ])
+  let w = schedule64 16 (load64 bytes at 0 #[;])
       s = \(k : Int) -> get64 state k
       out = arrayFromList (round64 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
   in St.freeze (St.forRange 0 8 (\k r ->
@@ -224,15 +224,15 @@ new alg =
         case alg of
           Algorithm.Sha224 -> words32 h224
           Algorithm.Sha256 -> words32 h256
-          _ -> #[; ]
+          _ -> #[;]
       s64 =
         case alg of
           Algorithm.Sha384 -> words64 h384
           Algorithm.Sha512 -> words64 h512
           Algorithm.Sha512t224 -> words64 h512t224
           Algorithm.Sha512t256 -> words64 h512t256
-          _ -> #[; ]
-  in Hasher { algorithm = alg, state32 = s32, state64 = s64, pending = #[; ], total = 0 }
+          _ -> #[;]
+  in Hasher { algorithm = alg, state32 = s32, state64 = s64, pending = #[;], total = 0 }
 
 -- Every whole block of `bytes` from block `k` on, into the states.
 @terminating
@@ -279,7 +279,7 @@ finalize h =
         St.freeze (St.forRange 0 8 (\k t ->
           St.set t (padded - 1 - k) (toUInt8 (bitAnd (shr bits (8 * k)) 255))) (St.set (St.forRange 0 p (\i t ->
           St.set t i (arrayGetOr (toUInt8 0) h.pending i)) (St.newArray padded (toUInt8 0))) p (toUInt8 128)))
-      done = absorb { h | pending = #[; ] } tail
+      done = absorb { h | pending = #[;] } tail
       n = outputSize h.algorithm
   in if wide h.algorithm
     then St.freeze (St.forRange 0 n (\i out ->
