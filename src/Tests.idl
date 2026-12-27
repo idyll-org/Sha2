@@ -10,9 +10,10 @@ use Std.Tuple (fst, snd)
 use Sha2.Cases (cases)
 use Sha2.Sha2.*
 use Sha2.Sha2.Algorithm.*
+use Std.Maybe (withDefault)
 
 byte : Int -> Int
-byte i = Std.Maybe.withDefault 0 (S.byteAt cases i)
+byte i = withDefault 0 (S.byteAt cases i)
 
 digit : Int -> Int
 digit i = byte i - 48
@@ -37,7 +38,7 @@ hexValue c
   | otherwise = c - 87
 
 hexAt : String -> Int -> Int
-hexAt s i = hexValue (Std.Maybe.withDefault 0 (S.byteAt s i))
+hexAt s i = hexValue (withDefault 0 (S.byteAt s i))
 
 unhex : String -> Array UInt8
 unhex s =
