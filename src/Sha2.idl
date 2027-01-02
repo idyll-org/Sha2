@@ -4,10 +4,11 @@
 -- Copyright RustCrypto Developers, and the Idyll port's authors.
 -- Dual-licensed under Apache-2.0 or MIT: see COPYRIGHT.
 
+use Std.Collections.Array as Array
 use Std.St as St
 use Std.String as S
 use Std.Num.Bits (bitAnd, bitOr, bitXor, bitNot, shl, shr)
-use Std.Bytes (stringToBytes, bytesToString)
+use Std.Bytes as Bytes
 use Sha2.Tables
 
 -- --- words ------------------------------------------------------------------------------
@@ -54,10 +55,10 @@ rotr64 : UInt64 -> Int -> UInt64
 rotr64 x n = bitOr (shr x n) (shl x (64 - n))
 
 get32 : Array UInt32 -> Int -> UInt32
-get32 xs i = arrayGetOr (toUInt32 0) xs i
+get32 xs i = Array.getOr (toUInt32 0) xs i
 
 get64 : Array UInt64 -> Int -> UInt64
-get64 xs i = arrayGetOr (toUInt64 0) xs i
+get64 xs i = Array.getOr (toUInt64 0) xs i
 
 -- --- compression ------------------------------------------------------------------------
 
@@ -67,9 +68,9 @@ load32 : Array UInt8 -> Int -> Int -> Array UInt32 -> Array UInt32
 load32 bytes at i w
   | i >= 16 = w
   | otherwise =
-    let byte = \(j : Int) -> toUInt32 (arrayGetOr (toUInt8 0) bytes (at + 4 * i + j))
+    let byte = \(j : Int) -> toUInt32 (Array.getOr (toUInt8 0) bytes (at + 4 * i + j))
         high = bitOr (shl (byte 0) 24) (shl (byte 1) 16)
-    in load32 bytes at (i + 1) (arrayPush w (bitOr high (bitOr (shl (byte 2) 8) (byte 3))))
+    in load32 bytes at (i + 1) (Array.push w (bitOr high (bitOr (shl (byte 2) 8) (byte 3))))
 
 -- The rest of the schedule, from word `i` to word 63.
 @terminating
@@ -82,7 +83,7 @@ schedule32 i w
         w2 = get32 w (i - 2)
         s1 = bitXor (bitXor (rotr32 w2 17) (rotr32 w2 19)) (shr w2 10)
         next = get32 w (i - 16) + s0 + get32 w (i - 7) + s1
-    in schedule32 (i + 1) (arrayPush w next)
+    in schedule32 (i + 1) (Array.push w next)
 
 -- The 64 rounds, from round `i`, over the working variables a to h.
 @terminating
@@ -114,7 +115,7 @@ compress32 : Array UInt32 -> Array UInt8 -> Int -> Array UInt32
 compress32 state bytes at =
   let w = schedule32 16 (load32 bytes at 0 #[;])
       s = \(k : Int) -> get32 state k
-      out = arrayFromList (round32 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
+      out = Array.fromList (round32 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
   in St.freeze (St.forRange 0 8 (\k r ->
     St.set r k (s k + get32 out k)) (St.newArray 8 (toUInt32 0)))
 
@@ -124,7 +125,7 @@ load64 : Array UInt8 -> Int -> Int -> Array UInt64 -> Array UInt64
 load64 bytes at i w
   | i >= 16 = w
   | otherwise =
-    load64 bytes at (i + 1) (arrayPush w (bigEndian64 bytes (at + 8 * i) 0 (toUInt64 0)))
+    load64 bytes at (i + 1) (Array.push w (bigEndian64 bytes (at + 8 * i) 0 (toUInt64 0)))
 
 -- The 8 bytes at `at`, big-endian, from byte `j` on.
 @terminating
@@ -132,7 +133,7 @@ bigEndian64 : Array UInt8 -> Int -> Int -> UInt64 -> UInt64
 bigEndian64 bytes at j acc
   | j >= 8 = acc
   | otherwise =
-    bigEndian64 bytes at (j + 1) (bitOr (shl acc 8) (toUInt64 (arrayGetOr (toUInt8 0) bytes (at + j))))
+    bigEndian64 bytes at (j + 1) (bitOr (shl acc 8) (toUInt64 (Array.getOr (toUInt8 0) bytes (at + j))))
 
 -- The rest of the schedule, from word `i` to word 79.
 @terminating
@@ -145,7 +146,7 @@ schedule64 i w
         w2 = get64 w (i - 2)
         s1 = bitXor (bitXor (rotr64 w2 19) (rotr64 w2 61)) (shr w2 6)
         next = get64 w (i - 16) + s0 + get64 w (i - 7) + s1
-    in schedule64 (i + 1) (arrayPush w next)
+    in schedule64 (i + 1) (Array.push w next)
 
 -- The 80 rounds, from round `i`, over the working variables a to h.
 @terminating
@@ -177,7 +178,7 @@ compress64 : Array UInt64 -> Array UInt8 -> Int -> Array UInt64
 compress64 state bytes at =
   let w = schedule64 16 (load64 bytes at 0 #[;])
       s = \(k : Int) -> get64 state k
-      out = arrayFromList (round64 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
+      out = Array.fromList (round64 w 0 (s 0) (s 1) (s 2) (s 3) (s 4) (s 5) (s 6) (s 7))
   in St.freeze (St.forRange 0 8 (\k r ->
     St.set r k (s k + get64 out k)) (St.newArray 8 (toUInt64 0)))
 
@@ -253,17 +254,17 @@ absorbFrom isWide bytes blocks k s32 s64
 absorb : Hasher -> Array UInt8 -> Hasher
 absorb h bytes =
   let size = if wide h.algorithm then 128 else 64
-      blocks = arrayLen bytes / size
+      blocks = Array.length bytes / size
   in case absorbFrom (wide h.algorithm) bytes blocks 0 h.state32 h.state64 of
     (s32, s64) ->
-      { h | state32 = s32, state64 = s64, pending = arraySlice bytes (blocks * size) (arrayLen bytes) }
+      { h | state32 = s32, state64 = s64, pending = Array.slice bytes (blocks * size) (Array.length bytes) }
 
 -- `h` with `bytes` added.
 @pub
 update : Hasher -> Array UInt8 -> Hasher
 update h bytes =
-  let absorbed = absorb h (arrayConcat h.pending bytes)
-  in { absorbed | total = h.total + arrayLen bytes }
+  let absorbed = absorb h (Array.append h.pending bytes)
+  in { absorbed | total = h.total + Array.length bytes }
 
 -- The digest of everything added to `h`.
 @pub
@@ -271,14 +272,14 @@ finalize : Hasher -> Array UInt8
 finalize h =
   let size = if wide h.algorithm then 128 else 64
       lengthBytes = if wide h.algorithm then 16 else 8
-      used = arrayLen h.pending + 1 + lengthBytes
+      used = Array.length h.pending + 1 + lengthBytes
       padded = (used + size - 1) / size * size
       bits = h.total * 8
-      p = arrayLen h.pending
+      p = Array.length h.pending
       tail =
         St.freeze (St.forRange 0 8 (\k t ->
           St.set t (padded - 1 - k) (toUInt8 (bitAnd (shr bits (8 * k)) 255))) (St.set (St.forRange 0 p (\i t ->
-          St.set t i (arrayGetOr (toUInt8 0) h.pending i)) (St.newArray padded (toUInt8 0))) p (toUInt8 128)))
+          St.set t i (Array.getOr (toUInt8 0) h.pending i)) (St.newArray padded (toUInt8 0))) p (toUInt8 128)))
       done = absorb { h | pending = #[;] } tail
       n = outputSize h.algorithm
   in if wide h.algorithm
@@ -295,7 +296,7 @@ digest alg bytes = finalize (update (new alg) bytes)
 -- The digest of the UTF-8 of `s` by `alg`.
 @pub
 digestString : Algorithm -> String -> Array UInt8
-digestString alg s = digest alg (stringToBytes s)
+digestString alg s = digest alg (Bytes.fromString s)
 
 @pub
 sha224 : Array UInt8 -> Array UInt8
@@ -320,7 +321,7 @@ hexChar d = toUInt8 (if d < 10 then 48 + d else 87 + d)
 @pub
 toHex : Array UInt8 -> String
 toHex bytes =
-  let n = arrayLen bytes
-  in bytesToString (St.freeze (St.forRange 0 n (\i out ->
-    let b = toInt (arrayGetOr (toUInt8 0) bytes i)
+  let n = Array.length bytes
+  in Bytes.toString (St.freeze (St.forRange 0 n (\i out ->
+    let b = toInt (Array.getOr (toUInt8 0) bytes i)
     in St.set (St.set out (2 * i) (hexChar (b / 16))) (2 * i + 1) (hexChar (b % 16))) (St.newArray (2 * n) (toUInt8 0))))

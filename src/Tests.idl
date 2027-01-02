@@ -1,11 +1,12 @@
 -- The port against the crate: every message in `Cases.idl`, whose expected
 -- digests came from calling sha2 itself, plus the FIPS 180-4 examples.
 
+use Std.Collections.Array as Array
 use Std.Test (assertEq)
 use Std.Collections.List as L
 use Std.St as St
 use Std.String as S
-use Std.Bytes (stringToBytes)
+use Std.Bytes as Bytes
 use Std.Tuple (fst, snd)
 use Sha2.Cases (cases)
 use Sha2.Sha2.*
@@ -63,11 +64,11 @@ runCase i =
       split = num (snd input) 3
       expected = readDigests 0 (snd split) #[]
       b = unhex (fst input)
-      n = arrayLen b
+      n = Array.length b
       whole = L.map (\(alg : Algorithm) -> toHex (digest alg b)) algorithms
       pieces =
         L.map (\(alg : Algorithm) ->
-          toHex (finalize (update (update (new alg) (arraySlice b 0 (fst split))) (arraySlice b (fst split) n)))) algorithms
+          toHex (finalize (update (update (new alg) (Array.slice b 0 (fst split))) (Array.slice b (fst split) n)))) algorithms
   in (fst input, (fst expected, fst expected), (whole, pieces), snd expected)
 
 -- The cases from `i` on where the port and the crate differ: (message,
@@ -92,7 +93,7 @@ digestsMatchTheCrate u =
 @test
 fipsExamples : () -> () ! Test
 fipsExamples u =
-  let abc = stringToBytes "abc"
+  let abc = Bytes.fromString "abc"
       a =
         assertEq (toHex (sha256 abc)) "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" "SHA-256"
       b =
