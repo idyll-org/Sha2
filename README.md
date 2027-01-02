@@ -30,11 +30,11 @@ Sha2 = { git = "https://github.com/idyll-org/Sha2", branch = "main" }
 ```idris
 use Sha2 (sha256, digestString, toHex)
 use Sha2.Algorithm.*
-use Std.Bytes (stringToBytes)
+use Std.Bytes as Bytes
 
 digests : (String, String)
 digests =
-  ( toHex (sha256 (stringToBytes "abc")),
+  ( toHex (sha256 (Bytes.fromString "abc")),
     -- "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     toHex (digestString Sha512t256 "abc")
   )
